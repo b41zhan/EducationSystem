@@ -10,12 +10,12 @@ import com.springdemo.educationsystem.Entity.SchoolClass;
 import com.springdemo.educationsystem.Repository.ScheduleDayRepository;
 import com.springdemo.educationsystem.Repository.ScheduleTemplateRepository;
 import com.springdemo.educationsystem.Repository.SchoolClassRepository;
-import com.springdemo.educationsystem.Service.AuthService;
 import com.springdemo.educationsystem.Service.ScheduleDayService;
 import com.springdemo.educationsystem.Service.TeacherScheduleService;
 import com.springdemo.educationsystem.Service.LessonService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.springdemo.educationsystem.Security.RequireRole;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,13 +29,13 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/admin/schedule")
 @CrossOrigin("*")
+@RequireRole(value = "admin", message = "Access denied. Admin rights required.")
 public class TeacherScheduleController {
 
     private static final Logger logger = LoggerFactory.getLogger(TeacherScheduleController.class);
 
     private final TeacherScheduleService teacherScheduleService;
     private final LessonService lessonService;
-    private final AuthService authService;
     private final SchoolClassRepository schoolClassRepository;
     private final ScheduleDayRepository scheduleDayRepository;
     private final ScheduleTemplateRepository scheduleTemplateRepository;
@@ -43,14 +43,12 @@ public class TeacherScheduleController {
 
     public TeacherScheduleController(TeacherScheduleService teacherScheduleService,
                                      LessonService lessonService,
-                                     AuthService authService,
                                      SchoolClassRepository schoolClassRepository,
                                      ScheduleDayRepository scheduleDayRepository,
                                      ScheduleTemplateRepository scheduleTemplateRepository,
                                      ScheduleDayService scheduleDayService) {
         this.teacherScheduleService = teacherScheduleService;
         this.lessonService = lessonService;
-        this.authService = authService;
         this.schoolClassRepository = schoolClassRepository;
         this.scheduleDayRepository = scheduleDayRepository;
         this.scheduleTemplateRepository = scheduleTemplateRepository;
@@ -60,15 +58,11 @@ public class TeacherScheduleController {
     // Создать расписание для учителя
     @PostMapping("/teacher")
     public ResponseEntity<?> createTeacherSchedule(
-            @RequestBody CreateTeacherScheduleDTO scheduleDTO,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestBody CreateTeacherScheduleDTO scheduleDTO) {
 
         logger.info("Creating teacher schedule: teacherId={}, dayId={}",
                 scheduleDTO.getTeacherId(), scheduleDTO.getDayId());
 
-        if (!isAdmin(authorizationHeader)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied. Admin rights required."));
-        }
 
         try {
             Lesson lesson = teacherScheduleService.createTeacherSchedule(scheduleDTO);
@@ -83,15 +77,11 @@ public class TeacherScheduleController {
     // Массовое создание расписания для учителей
     @PostMapping("/teacher/bulk")
     public ResponseEntity<?> createBulkTeacherSchedule(
-            @RequestBody BulkScheduleDTO bulkDTO,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestBody BulkScheduleDTO bulkDTO) {
 
         logger.info("Creating bulk teacher schedule: {} lessons",
                 bulkDTO.getSchedules().size());
 
-        if (!isAdmin(authorizationHeader)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied. Admin rights required."));
-        }
 
         try {
             teacherScheduleService.createBulkTeacherSchedule(bulkDTO.getSchedules());
@@ -106,12 +96,8 @@ public class TeacherScheduleController {
     @GetMapping("/teacher/{teacherId}")
     public ResponseEntity<?> getTeacherSchedule(
             @PathVariable Long teacherId,
-            @RequestParam(required = false) LocalDate date,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestParam(required = false) LocalDate date) {
 
-        if (!isAdmin(authorizationHeader)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied. Admin rights required."));
-        }
 
         try {
             List<Lesson> lessons;
@@ -138,12 +124,8 @@ public class TeacherScheduleController {
     // Удалить урок из расписания учителя
     @DeleteMapping("/teacher/lesson/{lessonId}")
     public ResponseEntity<?> deleteTeacherLesson(
-            @PathVariable Long lessonId,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @PathVariable Long lessonId) {
 
-        if (!isAdmin(authorizationHeader)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied. Admin rights required."));
-        }
 
         try {
             teacherScheduleService.deleteTeacherLesson(lessonId);
@@ -158,12 +140,8 @@ public class TeacherScheduleController {
     @PutMapping("/teacher/lesson/{lessonId}")
     public ResponseEntity<?> updateTeacherLesson(
             @PathVariable Long lessonId,
-            @RequestBody CreateTeacherScheduleDTO scheduleDTO,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestBody CreateTeacherScheduleDTO scheduleDTO) {
 
-        if (!isAdmin(authorizationHeader)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied. Admin rights required."));
-        }
 
         try {
             // Сначала удаляем старый урок
@@ -178,15 +156,7 @@ public class TeacherScheduleController {
         }
     }
 
-    private boolean isAdmin(String authorizationHeader) {
-        String token = extractToken(authorizationHeader);
-        String role = authService.getUserRole(token);
-        return "admin".equals(role);
-    }
 
-    private String extractToken(String authorizationHeader) {
-        return authorizationHeader.substring(7);
-    }
 
     private LessonDTO convertToDTO(Lesson lesson) {
         LessonDTO dto = new LessonDTO();
@@ -226,12 +196,8 @@ public class TeacherScheduleController {
 
     @PostMapping("/day-id")
     public ResponseEntity<?> createOrGetDayId(
-            @RequestBody Map<String, Object> requestData,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestBody Map<String, Object> requestData) {
 
-        if (!isAdmin(authorizationHeader)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied. Admin rights required."));
-        }
 
         try {
             LocalDate date = LocalDate.parse(requestData.get("date").toString());
@@ -317,12 +283,8 @@ public class TeacherScheduleController {
     @GetMapping("/day-id")
     public ResponseEntity<?> getDayIdByDate(
             @RequestParam LocalDate date,
-            @RequestParam Long classId,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestParam Long classId) {
 
-        if (!isAdmin(authorizationHeader)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied. Admin rights required."));
-        }
 
         try {
             // Находим день расписания по дате и классу

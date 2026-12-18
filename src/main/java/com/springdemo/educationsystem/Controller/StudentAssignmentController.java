@@ -7,7 +7,7 @@ import com.springdemo.educationsystem.Entity.Student;
 import com.springdemo.educationsystem.Repository.AssignmentRepository;
 import com.springdemo.educationsystem.Repository.SubmissionRepository;
 import com.springdemo.educationsystem.Repository.StudentRepository;
-import com.springdemo.educationsystem.Service.AuthService;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -22,23 +22,18 @@ public class StudentAssignmentController {
     private final AssignmentRepository assignmentRepository;
     private final SubmissionRepository submissionRepository;
     private final StudentRepository studentRepository;
-    private final AuthService authService;
 
     public StudentAssignmentController(
             AssignmentRepository assignmentRepository,
             SubmissionRepository submissionRepository,
-            StudentRepository studentRepository,
-            AuthService authService
+            StudentRepository studentRepository
     ) {
         this.assignmentRepository = assignmentRepository;
         this.submissionRepository = submissionRepository;
         this.studentRepository = studentRepository;
-        this.authService = authService;
     }
 
-    private Long getStudentId(String authHeader) {
-        String token = authHeader.replace("Bearer ", "");
-        Long userId = authService.getUserId(token);
+    private Long getStudentId(Long userId) {
         Student student = studentRepository.findByUserId(userId)
                 .orElseThrow(() -> new RuntimeException("Student not found"));
         return student.getId();
@@ -48,8 +43,8 @@ public class StudentAssignmentController {
     // 1️⃣ Задания, которые нужно сдать (НЕ сдано, дедлайн не прошёл)
     // -------------------------------
     @GetMapping("/to-submit")
-    public List<Assignment> getAssignmentsToSubmit(@RequestHeader("Authorization") String auth) {
-        Long studentId = getStudentId(auth);
+    public List<Assignment> getAssignmentsToSubmit(@RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
+        Long studentId = getStudentId(userId);
 
         return assignmentRepository.findAll()
                 .stream()
@@ -62,8 +57,8 @@ public class StudentAssignmentController {
     // 2️⃣ Активные задания (сдано, но НЕ оценено)
     // -------------------------------
     @GetMapping("/active")
-    public List<SubmissionDTO> getActiveAssignments(@RequestHeader("Authorization") String auth) {
-        Long studentId = getStudentId(auth);
+    public List<SubmissionDTO> getActiveAssignments(@RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
+        Long studentId = getStudentId(userId);
 
         return submissionRepository.findByStudentId(studentId)
                 .stream()
@@ -90,8 +85,8 @@ public class StudentAssignmentController {
     // 3️⃣ Просроченные (не сдано & дедлайн прошёл)
     // -------------------------------
     @GetMapping("/overdue")
-    public List<Assignment> getOverdueAssignments(@RequestHeader("Authorization") String auth) {
-        Long studentId = getStudentId(auth);
+    public List<Assignment> getOverdueAssignments(@RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
+        Long studentId = getStudentId(userId);
 
         return assignmentRepository.findAll()
                 .stream()
