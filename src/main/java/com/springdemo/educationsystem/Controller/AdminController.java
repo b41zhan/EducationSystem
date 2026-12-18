@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/admin")
 @CrossOrigin("*")
-@RequireRole(value = "admin", message = "Access denied. Admin rights required.") // весь контроллер — только админ
+@RequireRole(value = "admin", message = "Access denied. Admin rights required.")
 public class AdminController {
     private static final Logger logger = LoggerFactory.getLogger(AdminController.class);
     private final UserService userService;

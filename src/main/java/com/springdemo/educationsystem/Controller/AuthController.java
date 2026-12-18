@@ -46,7 +46,6 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
     }
 
-    /** Токен уже проверен AuthInterceptor (иначе 401); отдаём данные из claims. */
     @GetMapping("/validate")
     public ResponseEntity<?> validateToken(@RequestAttribute(AuthInterceptor.USER_ID) Long userId,
                                            @RequestAttribute(AuthInterceptor.ROLE) String role) {

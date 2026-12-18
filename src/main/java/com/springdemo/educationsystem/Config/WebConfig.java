@@ -9,11 +9,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
-    /**
-     * Публичные API-пути (без JWT).
-     * /api/files/download/** — открывается через window.open/ссылку, куда нельзя передать заголовок
-     * (оставлено как было; кандидат на подписанные ссылки).
-     */
+    // download открывается через window.open, туда нельзя передать заголовок Authorization
     public static final String[] PUBLIC_API_PATHS = {
             "/api/auth/login",
             "/api/auth/logout",
@@ -34,7 +30,7 @@ public class WebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/api/**")
                 .excludePathPatterns(PUBLIC_API_PATHS)
                 .order(1);
-        // 2-й уровень: роль admin для целых префиксов (после того как AuthInterceptor положил роль)
+        // после AuthInterceptor: роль уже лежит в атрибуте запроса
         registry.addInterceptor(adminPathGuard)
                 .addPathPatterns(AdminPathGuard.PATHS)
                 .order(2);

@@ -14,13 +14,6 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Единая точка проверки JWT для всех /api/** (кроме публичных путей из WebConfig).
- * - нет/неверный/просроченный токен -> 401 {"error":"Authentication required"}
- * - есть @RequireRole и роль не подходит -> 403 {"error": message}
- * - иначе кладёт userId/role/email в атрибуты запроса: контроллер берёт их через
- *   {@code @RequestAttribute(AuthInterceptor.USER_ID) Long userId}.
- */
 @Component
 public class AuthInterceptor implements HandlerInterceptor {
 
@@ -68,7 +61,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         return true;
     }
 
-    /** Совместимо со старым extractToken: принимает "Bearer x" и "x". */
+    // Токен без префикса "Bearer " тоже принимаем — так работал прежний extractToken
     static String extractToken(String header) {
         if (header == null) {
             return null;

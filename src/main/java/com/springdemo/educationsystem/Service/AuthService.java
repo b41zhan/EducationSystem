@@ -16,13 +16,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-/**
- * Аутентификация после реинжиниринга:
- * - пароли проверяются через BCrypt; старые записи с открытым паролем мигрируются лениво при входе;
- * - вместо UUID в HashMap выпускается JWT (stateless, переживает рестарт, проверяется любым инстансом).
- * Публичные методы (getUserId, isAdmin, getUserRole, isValidToken) сохранили сигнатуры,
- * чтобы не ломать контроллеры, которые ещё не переведены на AuthInterceptor.
- */
 @Service
 public class AuthService {
     private static final Logger logger = LoggerFactory.getLogger(AuthService.class);
@@ -67,11 +60,7 @@ public class AuthService {
         throw new RuntimeException("Invalid credentials");
     }
 
-    /**
-     * BCrypt-хеш -> проверка через encoder.
-     * Не BCrypt (наследие: пароль открытым текстом) -> сравнение за постоянное время и,
-     * при совпадении, ленивая миграция: хешируем и сохраняем.
-     */
+    // Не BCrypt — наследие открытых паролей: сравниваем за постоянное время и лениво мигрируем
     private boolean passwordMatches(User user, String rawPassword) {
         String stored = user.getPasswordHash();
         if (stored == null) {
@@ -135,11 +124,7 @@ public class AuthService {
         return claims(token).isPresent();
     }
 
-    /**
-     * JWT stateless: сервер не хранит сессию, поэтому logout = клиент удаляет токен,
-     * а токен сам истекает через app.jwt.expiration-minutes. (Отзыв до истечения — через
-     * общий denylist в Redis, это следующий шаг при выносе auth-сервиса.)
-     */
+    // JWT stateless: logout на клиенте, токен истекает сам (мгновенный отзыв — через общий denylist)
     public void logout(String token) {
         logger.info("User logged out, userId: {}", getUserId(token));
     }

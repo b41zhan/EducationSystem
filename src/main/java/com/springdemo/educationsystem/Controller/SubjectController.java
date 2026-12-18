@@ -20,7 +20,6 @@ public class SubjectController {
 
     @GetMapping
     public ResponseEntity<?> getAllSubjects() {
-        // токен проверен в AuthInterceptor
         try {
             List<Subject> subjects = subjectService.getAllSubjects();
             return ResponseEntity.ok(subjects);

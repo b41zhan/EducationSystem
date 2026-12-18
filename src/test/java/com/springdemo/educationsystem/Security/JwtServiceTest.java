@@ -30,7 +30,7 @@ class JwtServiceTest {
 
     @Test
     void tokenIsValidOnAnotherInstanceWithSameSecret() {
-        // ключевое свойство для масштабирования и микросервисов: нет общей памяти
+        // без общей памяти: токен проверяется на любом инстансе с тем же секретом
         String token = new JwtService(SECRET, 60).generateToken(1L, "x@y.kz", "admin");
         assertThat(new JwtService(SECRET, 60).parse(token)).isPresent();
     }

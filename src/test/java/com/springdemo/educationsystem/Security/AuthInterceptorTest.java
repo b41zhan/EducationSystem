@@ -29,7 +29,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Централизованная проверка токена и ролей (AuthInterceptor + @RequireRole). */
 @WebMvcTest(controllers = {AuthController.class, TagController.class, NotificationController.class, AdminController.class})
 @Import({AuthService.class, JwtService.class, PasswordConfig.class})
 @TestPropertySource(properties = "app.jwt.secret=interceptor-test-secret-interceptor-test-1")
@@ -50,7 +49,6 @@ class AuthInterceptorTest {
 
     @Test
     void protectedEndpointWithoutToken_isNow401() {
-        // было 400 (MissingRequestHeader) — теперь единообразный 401 от интерцептора
         assertStatus(get("/api/tags/student/my"), 401);
         assertStatus(get("/api/notifications"), 401);
     }
@@ -59,7 +57,7 @@ class AuthInterceptorTest {
     void loginIsPublic() throws Exception {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"x@y.kz\",\"password\":\"p\"}"))
-                .andExpect(status().isBadRequest()); // дошли до контроллера, а не 401
+                .andExpect(status().isBadRequest()); // 400 от контроллера, а не 401 от интерцептора
     }
 
     @Test

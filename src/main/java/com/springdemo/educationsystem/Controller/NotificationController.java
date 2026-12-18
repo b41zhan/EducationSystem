@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
-/** Аутентификация — в AuthInterceptor; userId — из атрибута запроса. */
 @RestController
 @RequestMapping("/api/notifications")
 @CrossOrigin("*")

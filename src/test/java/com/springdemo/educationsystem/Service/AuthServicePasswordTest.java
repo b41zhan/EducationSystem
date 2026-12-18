@@ -17,7 +17,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/** Unit-тесты BCrypt-проверки, ленивой миграции и JWT-методов AuthService (чистый Mockito). */
 class AuthServicePasswordTest {
 
     UserRepository repo = mock(UserRepository.class);
@@ -48,7 +47,7 @@ class AuthServicePasswordTest {
 
     @Test
     void bcrypt2bPrefixFromLaterVersionIsSupported() {
-        // в БД хеши вида $2b$10$... (сгенерированы не Spring'ом)
+        // в БД хеши $2b$ — сгенерированы не Spring'ом
         String hash2a = new BCryptPasswordEncoder(10).encode("pwd123");
         user.setPasswordHash("$2b$" + hash2a.substring(4));
         assertThat(auth.login("t@school.kz", "pwd123")).containsKey("token");
@@ -90,7 +89,7 @@ class AuthServicePasswordTest {
         user.setPasswordHash("legacy123");
         auth.login("t@school.kz", "legacy123");
         auth.login("t@school.kz", "legacy123");
-        verify(repo, times(1)).save(user); // мигрировали ровно один раз
+        verify(repo, times(1)).save(user);
     }
 
     @Test

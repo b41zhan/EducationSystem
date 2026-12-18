@@ -30,13 +30,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Characterization tests: фиксируют наблюдаемое HTTP-поведение аутентификации,
- * чтобы реинжиниринг (BCrypt, JWT, интерцептор) его не сломал.
- * Работают без БД и сети: веб-слой (MockMvc) + реальный AuthService + Mockito-репозитории.
- */
+// Characterization-тесты: поведение логина и проверки токена, которое должно сохраниться
 @WebMvcTest(controllers = {AuthController.class, TagController.class})
-// После реинжиниринга AuthService зависит от JwtService и PasswordEncoder — только wiring, проверки те же
 @Import({AuthService.class, com.springdemo.educationsystem.Security.JwtService.class,
         com.springdemo.educationsystem.Config.PasswordConfig.class})
 class AuthCharacterizationTest {
@@ -54,8 +49,7 @@ class AuthCharacterizationTest {
 
     @BeforeEach
     void setUp() {
-        // Пароль в "старом" формате (открытый текст) — на старом коде сравнивается equals,
-        // на новом должен пройти через ленивую миграцию в BCrypt.
+        // Открытый пароль: старый код сравнивал его equals, новый мигрирует в BCrypt
         User student = user(10L, STUDENT_EMAIL, "student");
         User teacher = user(20L, TEACHER_EMAIL, "teacher");
         when(userRepository.findByEmail(STUDENT_EMAIL)).thenReturn(Optional.of(student));
@@ -87,8 +81,6 @@ class AuthCharacterizationTest {
         JsonNode node = json.readTree(body);
         return node.get("token").asText();
     }
-
-    // ---------- Логин ----------
 
     @Test
     void loginSuccess_returnsTokenAndUserInfo() throws Exception {
@@ -122,8 +114,6 @@ class AuthCharacterizationTest {
                 .andExpect(jsonPath("$.message").value("Invalid credentials"));
     }
 
-    // ---------- /api/auth/me и /validate ----------
-
     @Test
     void me_withValidToken_returnsCurrentUser() throws Exception {
         String token = login(STUDENT_EMAIL, PASSWORD);
@@ -154,8 +144,6 @@ class AuthCharacterizationTest {
                 .andExpect(jsonPath("$.userId").value(20));
     }
 
-    // ---------- Защищённый эндпоинт с проверкой роли: GET /api/tags/student/my ----------
-
     @Test
     void protectedEndpoint_withValidStudentToken_returns200() throws Exception {
         String token = login(STUDENT_EMAIL, PASSWORD);
@@ -166,8 +154,7 @@ class AuthCharacterizationTest {
 
     @Test
     void protectedEndpoint_withoutToken_isRejectedWith4xx() throws Exception {
-        // Старый код: заголовок обязателен (@RequestHeader) -> 400 от Spring.
-        // Фиксируем только "запрос отклонён, данных нет".
+        // Старый код отвечал 400 (нет заголовка), новый — 401, поэтому проверяем только 4xx
         mvc.perform(get("/api/tags/student/my"))
                 .andExpect(status().is4xxClientError());
     }

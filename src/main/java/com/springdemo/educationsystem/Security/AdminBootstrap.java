@@ -16,11 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 
-/**
- * Замена захардкоженного admin@school.kz/admin: при старте создаёт администратора
- * из ADMIN_EMAIL / ADMIN_PASSWORD, только если переменные заданы и такого пользователя ещё нет.
- * Существующих пользователей не трогает и пароли не перезаписывает.
- */
+// Только создаём отсутствующего админа: пароль существующего при рестарте не перезаписываем
 @Component
 public class AdminBootstrap implements ApplicationRunner {
 
