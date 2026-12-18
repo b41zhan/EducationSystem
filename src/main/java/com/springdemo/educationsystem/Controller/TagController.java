@@ -1,7 +1,8 @@
 package com.springdemo.educationsystem.Controller;
 
 import com.springdemo.educationsystem.DTO.TagDTO;
-import com.springdemo.educationsystem.Service.AuthService;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
+import com.springdemo.educationsystem.Security.RequireRole;
 import com.springdemo.educationsystem.Service.TagService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,6 +12,10 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Аутентификация — в AuthInterceptor, роль — через @RequireRole.
+ * userId берётся из атрибута запроса, который заполнил интерцептор по JWT.
+ */
 @RestController
 @RequestMapping("/api/tags")
 @CrossOrigin("*")
@@ -19,22 +24,13 @@ public class TagController {
     private static final Logger logger = LoggerFactory.getLogger(TagController.class);
 
     private final TagService tagService;
-    private final AuthService authService;
 
-    public TagController(TagService tagService, AuthService authService) {
+    public TagController(TagService tagService) {
         this.tagService = tagService;
-        this.authService = authService;
     }
 
     @GetMapping
-    public ResponseEntity<?> getAllTags(
-            @RequestHeader("Authorization") String authorizationHeader) {
-
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
-
+    public ResponseEntity<?> getAllTags() {
         try {
             List<TagDTO> tags = tagService.getAllTags();
             return ResponseEntity.ok(tags);
@@ -45,21 +41,8 @@ public class TagController {
     }
 
     @GetMapping("/student/my")
-    public ResponseEntity<?> getMyTags(
-            @RequestHeader("Authorization") String authorizationHeader) {
-
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
-
-        Long studentId = authService.getUserId(token);
-        String userRole = authService.getUserRole(token);
-
-        if (!"student".equals(userRole)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Only students can access tags"));
-        }
-
+    @RequireRole(value = "student", message = "Only students can access tags")
+    public ResponseEntity<?> getMyTags(@RequestAttribute(AuthInterceptor.USER_ID) Long studentId) {
         try {
             List<TagDTO> tags = tagService.getStudentTags(studentId);
             return ResponseEntity.ok(tags);
@@ -70,21 +53,8 @@ public class TagController {
     }
 
     @GetMapping("/student/available")
-    public ResponseEntity<?> getAvailableTags(
-            @RequestHeader("Authorization") String authorizationHeader) {
-
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
-
-        Long studentId = authService.getUserId(token);
-        String userRole = authService.getUserRole(token);
-
-        if (!"student".equals(userRole)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Only students can access tags"));
-        }
-
+    @RequireRole(value = "student", message = "Only students can access tags")
+    public ResponseEntity<?> getAvailableTags(@RequestAttribute(AuthInterceptor.USER_ID) Long studentId) {
         try {
             List<TagDTO> tags = tagService.getAvailableTagsForStudent(studentId);
             return ResponseEntity.ok(tags);
@@ -95,21 +65,10 @@ public class TagController {
     }
 
     @PutMapping("/student/update")
+    @RequireRole(value = "student", message = "Only students can update tags")
     public ResponseEntity<?> updateStudentTags(
             @RequestBody Map<String, List<Long>> request,
-            @RequestHeader("Authorization") String authorizationHeader) {
-
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
-
-        Long studentId = authService.getUserId(token);
-        String userRole = authService.getUserRole(token);
-
-        if (!"student".equals(userRole)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Only students can update tags"));
-        }
+            @RequestAttribute(AuthInterceptor.USER_ID) Long studentId) {
 
         List<Long> tagIds = request.get("tagIds");
 
@@ -121,9 +80,5 @@ public class TagController {
             logger.error("Error updating student tags: {}", e.getMessage());
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
-    }
-
-    private String extractToken(String authorizationHeader) {
-        return authorizationHeader.substring(7);
     }
 }

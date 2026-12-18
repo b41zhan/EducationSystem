@@ -39,3 +39,9 @@ out/
 ### Uploads ###
 uploads/
 !uploads/.gitkeep
+### JVM crash logs ###
+hs_err_pid*.log
+replay_pid*.log
+
+### Local env ###
+.env

@@ -6,6 +6,7 @@ import com.springdemo.educationsystem.Entity.*;
 import com.springdemo.educationsystem.Repository.*;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
@@ -29,10 +30,12 @@ public class UserService {
     private final SchoolClassRepository classRepository;
     private final SchoolRepository schoolRepository;
     private final ParentStudentRepository parentStudentRepository;
+    private final PasswordEncoder passwordEncoder;
     public UserService (UserRepository userRepository, RoleRepository roleRepository,
                         StudentRepository studentRepository, TeacherRepository teacherRepository,
                         ParentRepository parentRepository, SchoolRepository schoolRepository, SchoolClassRepository classRepository,
-                        ParentStudentRepository parentStudentRepository) {
+                        ParentStudentRepository parentStudentRepository, PasswordEncoder passwordEncoder) {
+        this.passwordEncoder = passwordEncoder;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.studentRepository = studentRepository;
@@ -82,7 +85,16 @@ public class UserService {
         return user != null ? convertToDTO(user) : null;
     }
 
+    /** Пароль из формы приходит открытым текстом в поле passwordHash — хешируем перед сохранением. */
+    private void hashPassword(User user) {
+        String raw = user.getPasswordHash();
+        if (raw != null && !raw.isBlank() && !AuthService.isBcryptHash(raw)) {
+            user.setPasswordHash(passwordEncoder.encode(raw));
+        }
+    }
+
     public UserDTO registerStudent(User user, Long classId) {
+        hashPassword(user);
         Role studentRole = roleRepository.findByName("student")
                 .orElseThrow(() -> new RuntimeException("Role 'student' not found"));
 
@@ -117,6 +129,7 @@ public class UserService {
                 .orElseThrow(() -> new RuntimeException("School not found: " + schoolId));
 
         user.setSchool(school);
+        hashPassword(user);
 
         if (user.getRoles() == null) user.setRoles(new ArrayList<>());
         user.getRoles().add(teacherRole);
@@ -148,7 +161,8 @@ public class UserService {
         // 1) create user
         User user = new User();
         user.setEmail(req.getEmail());
-        user.setPasswordHash(req.getPasswordHash()); // если есть encoder - используй его
+        user.setPasswordHash(req.getPasswordHash());
+        hashPassword(user);
         user.setFirstName(req.getFirstName());
         user.setLastName(req.getLastName());
         user.setPatronymic(req.getPatronymic());
@@ -260,7 +274,7 @@ public class UserService {
         user.setPatronymic(updateDTO.getPatronymic());
 
         if (updateDTO.getPassword() != null && !updateDTO.getPassword().trim().isEmpty()) {
-            user.setPasswordHash(updateDTO.getPassword());
+            user.setPasswordHash(passwordEncoder.encode(updateDTO.getPassword()));
         }
 
         user.setLastModifiedAt(LocalDateTime.now());

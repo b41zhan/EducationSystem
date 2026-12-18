@@ -1,61 +1,37 @@
 package com.springdemo.educationsystem.Controller;
 
-import com.springdemo.educationsystem.Service.AuthService;
 import com.springdemo.educationsystem.Service.TeacherClassSubjectService;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
+import com.springdemo.educationsystem.Security.RequireRole;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/teacher/teaching-assignments")
 @CrossOrigin("*")
+@RequireRole(value = "teacher", message = "Only teachers can access teaching assignments")
 public class TeacherTeachingAssignmentController {
 
     private final TeacherClassSubjectService teacherClassSubjectService;
-    private final AuthService authService;
 
-    public TeacherTeachingAssignmentController(TeacherClassSubjectService teacherClassSubjectService,
-                                               AuthService authService) {
+    public TeacherTeachingAssignmentController(TeacherClassSubjectService teacherClassSubjectService) {
         this.teacherClassSubjectService = teacherClassSubjectService;
-        this.authService = authService;
     }
 
     @GetMapping("/pairs")
-    public ResponseEntity<?> getMyPairs(@RequestHeader("Authorization") String authorizationHeader) {
-        Long userId = requireTeacher(authorizationHeader);
+    public ResponseEntity<?> getMyPairs(@RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
         return ResponseEntity.ok(teacherClassSubjectService.getTeacherPairs(userId));
     }
 
     @GetMapping("/classes")
-    public ResponseEntity<?> getMyClasses(@RequestHeader("Authorization") String authorizationHeader) {
-        Long userId = requireTeacher(authorizationHeader);
+    public ResponseEntity<?> getMyClasses(@RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
         return ResponseEntity.ok(teacherClassSubjectService.getTeacherClasses(userId));
     }
 
     @GetMapping("/subjects")
-    public ResponseEntity<?> getMySubjects(@RequestHeader("Authorization") String authorizationHeader) {
-        Long userId = requireTeacher(authorizationHeader);
+    public ResponseEntity<?> getMySubjects(@RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
         return ResponseEntity.ok(teacherClassSubjectService.getTeacherSubjects(userId));
     }
 
-    private Long requireTeacher(String authorizationHeader) {
-        String token = extractToken(authorizationHeader);
 
-        if (token.isBlank() || !authService.isValidToken(token)) {
-            throw new RuntimeException("Authentication required");
-        }
-
-        String role = authService.getUserRole(token);
-        if (!"teacher".equals(role)) {
-            throw new RuntimeException("Only teachers can access teaching assignments");
-        }
-
-        return authService.getUserId(token);
-    }
-
-    private String extractToken(String authorizationHeader) {
-        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
-            return authorizationHeader.substring(7);
-        }
-        return "";
-    }
 }

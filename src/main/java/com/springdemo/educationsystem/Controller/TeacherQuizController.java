@@ -11,11 +11,12 @@ import com.springdemo.educationsystem.Entity.QuizAttempt;
 import com.springdemo.educationsystem.Entity.QuizQuestion;
 import com.springdemo.educationsystem.Entity.Teacher;
 import com.springdemo.educationsystem.Repository.QuizAttemptRepository;
-import com.springdemo.educationsystem.Service.AuthService;
 import com.springdemo.educationsystem.Service.QuizAssignmentService;
 import com.springdemo.educationsystem.Service.QuizService;
 import com.springdemo.educationsystem.Service.TeacherQuizReviewService;
 import com.springdemo.educationsystem.Service.TeacherService;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
+import com.springdemo.educationsystem.Security.RequireRole;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,10 +27,10 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/teacher/quiz")
 @CrossOrigin("*")
+@RequireRole(value = "teacher", message = "Only teachers can access quiz teacher endpoints")
 public class TeacherQuizController {
 
     private final QuizService quizService;
-    private final AuthService authService;
     private final TeacherService teacherService;
     private final QuizAssignmentService quizAssignmentService;
     private final QuizAttemptRepository attemptRepository;
@@ -37,14 +38,12 @@ public class TeacherQuizController {
 
     public TeacherQuizController(
             QuizService quizService,
-            AuthService authService,
             TeacherService teacherService,
             QuizAssignmentService quizAssignmentService,
             QuizAttemptRepository attemptRepository,
             TeacherQuizReviewService teacherQuizReviewService
     ) {
         this.quizService = quizService;
-        this.authService = authService;
         this.teacherService = teacherService;
         this.quizAssignmentService = quizAssignmentService;
         this.attemptRepository = attemptRepository;
@@ -54,10 +53,10 @@ public class TeacherQuizController {
     @PostMapping("/create")
     public ResponseEntity<?> createQuiz(
             @RequestBody CreateQuizDTO dto,
-            @RequestHeader("Authorization") String authorizationHeader
+            @RequestAttribute(AuthInterceptor.USER_ID) Long userId
     ) {
         try {
-            Teacher teacher = getAuthorizedTeacher(authorizationHeader);
+            Teacher teacher = getAuthorizedTeacher(userId);
             Quiz createdQuiz = quizService.createQuiz(dto, teacher.getId());
             return ResponseEntity.ok(createdQuiz);
         } catch (Exception e) {
@@ -69,10 +68,10 @@ public class TeacherQuizController {
     public ResponseEntity<?> addQuestion(
             @PathVariable Long quizId,
             @RequestBody CreateQuestionDTO dto,
-            @RequestHeader("Authorization") String authorizationHeader
+            @RequestAttribute(AuthInterceptor.USER_ID) Long userId
     ) {
         try {
-            Teacher teacher = getAuthorizedTeacher(authorizationHeader);
+            Teacher teacher = getAuthorizedTeacher(userId);
             QuizQuestion createdQuestion = quizService.addQuestion(quizId, dto, teacher.getId());
             return ResponseEntity.ok(createdQuestion);
         } catch (Exception e) {
@@ -82,10 +81,10 @@ public class TeacherQuizController {
 
     @GetMapping("/my")
     public ResponseEntity<?> getMyQuizzes(
-            @RequestHeader("Authorization") String authorizationHeader
+            @RequestAttribute(AuthInterceptor.USER_ID) Long userId
     ) {
         try {
-            Teacher teacher = getAuthorizedTeacher(authorizationHeader);
+            Teacher teacher = getAuthorizedTeacher(userId);
             return ResponseEntity.ok(quizService.getTeacherQuizzes(teacher.getId()));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -95,10 +94,10 @@ public class TeacherQuizController {
     @PostMapping("/assign")
     public ResponseEntity<?> assignQuiz(
             @RequestBody CreateQuizAssignmentDTO dto,
-            @RequestHeader("Authorization") String authorizationHeader
+            @RequestAttribute(AuthInterceptor.USER_ID) Long userId
     ) {
         try {
-            Teacher teacher = getAuthorizedTeacher(authorizationHeader);
+            Teacher teacher = getAuthorizedTeacher(userId);
             QuizAssignment createdAssignment = quizAssignmentService.createAssignment(teacher.getId(), dto);
             return ResponseEntity.ok(createdAssignment);
         } catch (Exception e) {
@@ -108,10 +107,10 @@ public class TeacherQuizController {
 
     @GetMapping("/assignments")
     public ResponseEntity<?> getMyAssignments(
-            @RequestHeader("Authorization") String authorizationHeader
+            @RequestAttribute(AuthInterceptor.USER_ID) Long userId
     ) {
         try {
-            Teacher teacher = getAuthorizedTeacher(authorizationHeader);
+            Teacher teacher = getAuthorizedTeacher(userId);
             return ResponseEntity.ok(quizAssignmentService.getTeacherAssignments(teacher.getId()));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -121,10 +120,10 @@ public class TeacherQuizController {
     @GetMapping("/results/{assignmentId}")
     public ResponseEntity<?> getResults(
             @PathVariable Long assignmentId,
-            @RequestHeader("Authorization") String authorizationHeader
+            @RequestAttribute(AuthInterceptor.USER_ID) Long userId
     ) {
         try {
-            Teacher teacher = getAuthorizedTeacher(authorizationHeader);
+            Teacher teacher = getAuthorizedTeacher(userId);
 
             List<QuizAttempt> attempts = attemptRepository.findByQuizAssignmentId(assignmentId);
 
@@ -161,10 +160,10 @@ public class TeacherQuizController {
     @GetMapping("/attempt/{attemptId}")
     public ResponseEntity<?> getAttemptDetails(
             @PathVariable Long attemptId,
-            @RequestHeader("Authorization") String authorizationHeader
+            @RequestAttribute(AuthInterceptor.USER_ID) Long userId
     ) {
         try {
-            Teacher teacher = getAuthorizedTeacher(authorizationHeader);
+            Teacher teacher = getAuthorizedTeacher(userId);
             TeacherQuizAttemptDetailsDTO dto =
                     teacherQuizReviewService.getAttemptDetails(attemptId, teacher.getId());
             return ResponseEntity.ok(dto);
@@ -176,10 +175,10 @@ public class TeacherQuizController {
     @PostMapping("/attempt/grade-text")
     public ResponseEntity<?> gradeTextAnswers(
             @RequestBody GradeTextQuizAnswersDTO request,
-            @RequestHeader("Authorization") String authorizationHeader
+            @RequestAttribute(AuthInterceptor.USER_ID) Long userId
     ) {
         try {
-            Teacher teacher = getAuthorizedTeacher(authorizationHeader);
+            Teacher teacher = getAuthorizedTeacher(userId);
             TeacherQuizAttemptDetailsDTO dto =
                     teacherQuizReviewService.gradeTextAnswers(request, teacher.getId());
             return ResponseEntity.ok(dto);
@@ -188,19 +187,7 @@ public class TeacherQuizController {
         }
     }
 
-    private Teacher getAuthorizedTeacher(String authorizationHeader) {
-        String token = extractToken(authorizationHeader);
-
-        if (!authService.isValidToken(token)) {
-            throw new RuntimeException("Authentication required");
-        }
-
-        String userRole = authService.getUserRole(token);
-        if (!"teacher".equals(userRole)) {
-            throw new RuntimeException("Only teachers can access quiz teacher endpoints");
-        }
-
-        Long userId = authService.getUserId(token);
+    private Teacher getAuthorizedTeacher(Long userId) {
         Teacher teacher = teacherService.getTeacherByUserId(userId);
 
         if (teacher == null) {
@@ -210,10 +197,4 @@ public class TeacherQuizController {
         return teacher;
     }
 
-    private String extractToken(String authorizationHeader) {
-        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
-            throw new RuntimeException("Authorization header is missing");
-        }
-        return authorizationHeader.substring(7);
-    }
 }

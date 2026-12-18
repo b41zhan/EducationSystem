@@ -2,8 +2,8 @@ package com.springdemo.educationsystem.Controller;
 
 import com.springdemo.educationsystem.DTO.ConversationDTO;
 import com.springdemo.educationsystem.DTO.MessageDTO;
-import com.springdemo.educationsystem.Service.AuthService;
 import com.springdemo.educationsystem.Service.MessageService;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,24 +16,17 @@ import java.util.Map;
 public class MessageController {
 
     private final MessageService messageService;
-    private final AuthService authService;
 
-    public MessageController(MessageService messageService, AuthService authService) {
+    public MessageController(MessageService messageService) {
         this.messageService = messageService;
-        this.authService = authService;
     }
 
     @PostMapping("/send")
     public ResponseEntity<?> sendMessage(
             @RequestBody Map<String, Object> messageData,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long senderId) {
 
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
-        Long senderId = authService.getUserId(token);
         Long receiverId = Long.valueOf(messageData.get("receiverId").toString());
         String content = (String) messageData.get("content");
 
@@ -52,14 +45,9 @@ public class MessageController {
     @GetMapping("/conversation/{otherUserId}")
     public ResponseEntity<?> getConversation(
             @PathVariable Long otherUserId,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long currentUserId) {
 
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
-        Long currentUserId = authService.getUserId(token);
 
         try {
             List<MessageDTO> messages = messageService.getConversation(currentUserId, otherUserId);
@@ -71,14 +59,9 @@ public class MessageController {
 
     @GetMapping("/conversations")
     public ResponseEntity<?> getRecentConversations(
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long currentUserId) {
 
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
-        Long currentUserId = authService.getUserId(token);
 
         try {
             List<ConversationDTO> conversations = messageService.getRecentConversations(currentUserId);
@@ -92,14 +75,9 @@ public class MessageController {
     public ResponseEntity<?> addReaction(
             @PathVariable Long messageId,
             @RequestBody Map<String, String> reactionData,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
 
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
-        Long userId = authService.getUserId(token);
         String reaction = reactionData.get("reaction"); // Может быть null для удаления реакции
 
         try {
@@ -112,14 +90,9 @@ public class MessageController {
 
     @GetMapping("/unread-count")
     public ResponseEntity<?> getUnreadCount(
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long currentUserId) {
 
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
-        Long currentUserId = authService.getUserId(token);
 
         try {
             Long unreadCount = messageService.getUnreadCount(currentUserId);
@@ -129,7 +102,4 @@ public class MessageController {
         }
     }
 
-    private String extractToken(String authorizationHeader) {
-        return authorizationHeader.substring(7);
-    }
 }

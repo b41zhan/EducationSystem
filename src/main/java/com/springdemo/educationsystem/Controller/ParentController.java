@@ -7,8 +7,8 @@ import com.springdemo.educationsystem.Repository.GradeRepository;
 import com.springdemo.educationsystem.Repository.ParentRepository;
 import com.springdemo.educationsystem.Repository.ParentStudentRepository;
 import com.springdemo.educationsystem.Repository.StudentRepository;
-import com.springdemo.educationsystem.Service.AuthService;
 import com.springdemo.educationsystem.Service.LessonService;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,7 +22,6 @@ import java.util.stream.Collectors;
 @CrossOrigin("*")
 public class ParentController {
 
-    private final AuthService authService;
     private final ParentStudentRepository parentStudentRepository;
     private final StudentRepository studentRepository;
     private final ParentRepository parentRepository;
@@ -30,14 +29,12 @@ public class ParentController {
     private final LessonService lessonService;
 
     public ParentController(
-            AuthService authService,
             ParentStudentRepository parentStudentRepository,
             StudentRepository studentRepository,
             GradeRepository gradeRepository,
             ParentRepository parentRepository,
             LessonService lessonService
     ) {
-        this.authService = authService;
         this.parentStudentRepository = parentStudentRepository;
         this.studentRepository = studentRepository;
         this.gradeRepository = gradeRepository;
@@ -45,26 +42,9 @@ public class ParentController {
         this.lessonService = lessonService;
     }
 
-    private String extractToken(String authorizationHeader) {
-        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
-            return authorizationHeader.substring(7);
-        }
-        return "";
-    }
 
-    private ResponseEntity<?> authFail() {
-        return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-    }
 
-    private Parent getAuthorizedParent(String authorizationHeader) {
-        String token = extractToken(authorizationHeader);
-
-        if (!authService.isValidToken(token)) {
-            throw new RuntimeException("Authentication required");
-        }
-
-        Long parentUserId = authService.getUserId(token);
-
+    private Parent getAuthorizedParent(Long parentUserId) {
         return parentRepository.findById(parentUserId)
                 .orElseThrow(() -> new RuntimeException("Parent not found"));
     }
@@ -81,9 +61,9 @@ public class ParentController {
     }
 
     @GetMapping("/children")
-    public ResponseEntity<?> getMyChildren(@RequestHeader("Authorization") String authorizationHeader) {
+    public ResponseEntity<?> getMyChildren(@RequestAttribute(AuthInterceptor.USER_ID) Long parentUserId) {
         try {
-            Parent parent = getAuthorizedParent(authorizationHeader);
+            Parent parent = getAuthorizedParent(parentUserId);
 
             List<ParentStudent> links = parentStudentRepository.findByParentId(parent.getId());
             if (links == null || links.isEmpty()) {
@@ -99,9 +79,6 @@ public class ParentController {
             return ResponseEntity.ok(children);
 
         } catch (RuntimeException e) {
-            if ("Authentication required".equals(e.getMessage())) {
-                return authFail();
-            }
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
@@ -140,12 +117,12 @@ public class ParentController {
 
     @GetMapping("/children/{studentId}/grades")
     public ResponseEntity<?> getChildGrades(
-            @RequestHeader("Authorization") String authorizationHeader,
+            @RequestAttribute(AuthInterceptor.USER_ID) Long parentUserId,
             @PathVariable Long studentId,
             @RequestParam(defaultValue = "20") int limit
     ) {
         try {
-            Parent parent = getAuthorizedParent(authorizationHeader);
+            Parent parent = getAuthorizedParent(parentUserId);
             getLinkedStudentOrThrow(parent, studentId);
 
             var grades = gradeRepository.findByStudentId(studentId);
@@ -177,9 +154,6 @@ public class ParentController {
             return ResponseEntity.ok(rows);
 
         } catch (RuntimeException e) {
-            if ("Authentication required".equals(e.getMessage())) {
-                return authFail();
-            }
             if ("This child is not linked to this parent".equals(e.getMessage())) {
                 return ResponseEntity.status(403).body(Map.of("error", e.getMessage()));
             }
@@ -188,12 +162,7 @@ public class ParentController {
     }
 
     @GetMapping("/notifications")
-    public ResponseEntity<?> getNotifications(@RequestHeader("Authorization") String authorizationHeader) {
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return authFail();
-        }
-
+    public ResponseEntity<?> getNotifications() {
         return ResponseEntity.ok(List.of(
                 Map.of(
                         "title", "Тестовое уведомление",
@@ -208,10 +177,10 @@ public class ParentController {
             @PathVariable Long studentId,
             @RequestParam(required = false) String date,
             @RequestParam(required = false) String weekStart,
-            @RequestHeader("Authorization") String authorizationHeader
+            @RequestAttribute(AuthInterceptor.USER_ID) Long parentUserId
     ) {
         try {
-            Parent parent = getAuthorizedParent(authorizationHeader);
+            Parent parent = getAuthorizedParent(parentUserId);
             Student student = getLinkedStudentOrThrow(parent, studentId);
 
             if (student.getSchoolClass() == null) {
@@ -246,9 +215,6 @@ public class ParentController {
             );
 
         } catch (RuntimeException e) {
-            if ("Authentication required".equals(e.getMessage())) {
-                return authFail();
-            }
             if ("This child is not linked to this parent".equals(e.getMessage())) {
                 return ResponseEntity.status(403).body(Map.of("error", e.getMessage()));
             }

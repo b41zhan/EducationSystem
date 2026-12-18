@@ -1,7 +1,8 @@
 package com.springdemo.educationsystem.Controller;
 
-import com.springdemo.educationsystem.Service.AuthService;
 import com.springdemo.educationsystem.Service.TeacherJournalService;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
+import com.springdemo.educationsystem.Security.RequireRole;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,30 +12,17 @@ import org.springframework.web.bind.annotation.*;
 public class StudentJournalController {
 
     private final TeacherJournalService teacherJournalService;
-    private final AuthService authService;
 
-    public StudentJournalController(TeacherJournalService teacherJournalService, AuthService authService) {
+    public StudentJournalController(TeacherJournalService teacherJournalService) {
         this.teacherJournalService = teacherJournalService;
-        this.authService = authService;
     }
 
     @GetMapping("/my")
+    @RequireRole(value = "student", message = "Only students can access this journal")
     public ResponseEntity<?> getMyJournal(
-            @RequestHeader("Authorization") String authorizationHeader,
+            @RequestAttribute(AuthInterceptor.USER_ID) Long userId,
             @RequestParam Integer quarter
     ) {
-        String token = authorizationHeader.substring(7);
-
-        if (!authService.isValidToken(token)) {
-            throw new RuntimeException("Authentication required");
-        }
-
-        String role = authService.getUserRole(token);
-        if (!"student".equals(role)) {
-            throw new RuntimeException("Only students can access this journal");
-        }
-
-        Long userId = authService.getUserId(token);
         return ResponseEntity.ok(teacherJournalService.getStudentJournal(userId, quarter));
     }
 }

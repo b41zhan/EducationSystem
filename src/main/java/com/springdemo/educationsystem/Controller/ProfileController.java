@@ -1,8 +1,8 @@
 package com.springdemo.educationsystem.Controller;
 
 import com.springdemo.educationsystem.Entity.User;
-import com.springdemo.educationsystem.Service.AuthService;
 import com.springdemo.educationsystem.Service.UserService;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,22 +15,15 @@ import java.util.HashMap;
 @RequestMapping("/api/profile")
 public class ProfileController {
     private final UserService userService;
-    private final AuthService authService;
-    public ProfileController(UserService userService, AuthService authService) {
+    public ProfileController(UserService userService) {
         this.userService = userService;
-        this.authService = authService;
     }
 
     // Получить данные профиля
     @GetMapping
-    public ResponseEntity<?> getProfile(@RequestHeader("Authorization") String authorizationHeader) {
+    public ResponseEntity<?> getProfile(@RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
         try {
-            String token = extractToken(authorizationHeader);
-            if (!authService.isValidToken(token)) {
-                return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-            }
 
-            Long userId = authService.getUserId(token);
             User user = userService.findById(userId);
 
             if (user == null) {
@@ -62,14 +55,9 @@ public class ProfileController {
     // Обновить "кратко о себе"
     @PutMapping("/bio")
     public ResponseEntity<?> updateBio(@RequestBody Map<String, String> request,
-                                       @RequestHeader("Authorization") String authorizationHeader) {
+                                       @RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
         try {
-            String token = extractToken(authorizationHeader);
-            if (!authService.isValidToken(token)) {
-                return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-            }
 
-            Long userId = authService.getUserId(token);
             String bio = request.get("bio");
 
             userService.updateUserBio(userId, bio);
@@ -84,14 +72,9 @@ public class ProfileController {
     // Загрузить аватарку
     @PostMapping("/avatar")
     public ResponseEntity<?> uploadAvatar(@RequestParam("file") MultipartFile file,
-                                          @RequestHeader("Authorization") String authorizationHeader) {
+                                          @RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
         try {
-            String token = extractToken(authorizationHeader);
-            if (!authService.isValidToken(token)) {
-                return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-            }
 
-            Long userId = authService.getUserId(token);
 
             String filePath = userService.saveProfilePhoto(userId, file);
 
@@ -108,14 +91,9 @@ public class ProfileController {
 
     // Удалить аватарку
     @DeleteMapping("/avatar")
-    public ResponseEntity<?> deleteAvatar(@RequestHeader("Authorization") String authorizationHeader) {
+    public ResponseEntity<?> deleteAvatar(@RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
         try {
-            String token = extractToken(authorizationHeader);
-            if (!authService.isValidToken(token)) {
-                return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-            }
 
-            Long userId = authService.getUserId(token);
             userService.deleteProfilePhoto(userId);
 
             return ResponseEntity.ok(Map.of("message", "Avatar deleted successfully"));
@@ -125,10 +103,4 @@ public class ProfileController {
         }
     }
 
-    private String extractToken(String authorizationHeader) {
-        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
-            return authorizationHeader.substring(7);
-        }
-        return authorizationHeader;
-    }
 }

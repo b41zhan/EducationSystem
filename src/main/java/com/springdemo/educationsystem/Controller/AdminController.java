@@ -4,7 +4,8 @@ import com.springdemo.educationsystem.DTO.RegisterParentRequest;
 import com.springdemo.educationsystem.DTO.UpdateUserDTO;
 import com.springdemo.educationsystem.DTO.UserDTO;
 import com.springdemo.educationsystem.Entity.User;
-import com.springdemo.educationsystem.Service.AuthService;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
+import com.springdemo.educationsystem.Security.RequireRole;
 import com.springdemo.educationsystem.Service.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,47 +16,22 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/admin")
 @CrossOrigin("*")
+@RequireRole(value = "admin", message = "Access denied. Admin rights required.") // весь контроллер — только админ
 public class AdminController {
     private static final Logger logger = LoggerFactory.getLogger(AdminController.class);
     private final UserService userService;
-    private final AuthService authService;
-    public AdminController(UserService userService, AuthService authService) {
+    public AdminController(UserService userService) {
         this.userService = userService;
-        this.authService = authService;
-    }
-    private boolean isAdminAuthorized(String authorizationHeader) {
-        logger.info("Checking authorization header: {}", authorizationHeader);
-
-        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
-            logger.warn("Invalid authorization header");
-            return false;
-        }
-
-        String token = authorizationHeader.substring(7);
-        logger.info("Token: {}", token);
-
-        String role = authService.getUserRole(token);
-        boolean isAdmin = "admin".equals(role);
-
-        logger.info("Is admin: {}", isAdmin);
-        return isAdmin;
     }
 
     @PostMapping("/register/teacher")
     public ResponseEntity<?> registerTeacher(
             @RequestBody User user,
-            @RequestParam Long schoolId,
-            @RequestHeader(value = "Authorization", required = false) String authorizationHeader
+            @RequestParam Long schoolId
     ) {
 
         logger.info("Received register teacher request for email: {}", user.getEmail());
-        logger.info("Authorization header: {}", authorizationHeader);
         logger.info("SchoolId: {}", schoolId);
-
-        if (!isAdminAuthorized(authorizationHeader)) {
-            logger.error("Access denied - not admin");
-            return ResponseEntity.status(403).body("Access denied. Admin rights required.");
-        }
 
         try {
             logger.info("Attempting to register teacher: {}", user.getEmail());
@@ -75,14 +51,9 @@ public class AdminController {
     @PostMapping("/register/student")
     public ResponseEntity<?> registerStudent(
             @RequestBody User user,
-            @RequestParam Long classId,
-            @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+            @RequestParam Long classId) {
 
         logger.info("Received register student request for email: {}, classId: {}", user.getEmail(), classId);
-
-        if (!isAdminAuthorized(authorizationHeader)) {
-            return ResponseEntity.status(403).body("Access denied. Admin rights required.");
-        }
 
         try {
             UserDTO result = userService.registerStudent(user, classId);
@@ -94,14 +65,9 @@ public class AdminController {
     }
     @PostMapping("/register/parent")
     public ResponseEntity<?> registerParent(
-            @RequestBody RegisterParentRequest req,
-            @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+            @RequestBody RegisterParentRequest req) {
 
         logger.info("Received register parent request for email: {}", req.getEmail());
-
-        if (!isAdminAuthorized(authorizationHeader)) {
-            return ResponseEntity.status(403).body("Access denied. Admin rights required.");
-        }
 
         try {
             UserDTO result = userService.registerParent(req);
@@ -118,20 +84,11 @@ public class AdminController {
     public ResponseEntity<?> updateUser(
             @PathVariable Long userId,
             @RequestBody UpdateUserDTO updateDTO,
-            @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long adminId) {
 
         logger.info("Received update request for user: {}", userId);
 
-        if (!isAdminAuthorized(authorizationHeader)) {
-            logger.error("Access denied - not admin");
-            return ResponseEntity.status(403).body("Access denied. Admin rights required.");
-        }
-
         try {
-            // Получаем ID текущего админа из токена
-            String token = authorizationHeader.substring(7);
-            Long adminId = authService.getUserId(token);
-
             UserDTO result = userService.updateUser(userId, updateDTO, adminId);
             logger.info("User updated successfully: {}", result.getEmail());
             return ResponseEntity.ok(result);

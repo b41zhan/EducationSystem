@@ -2,10 +2,11 @@ package com.springdemo.educationsystem.Controller;
 
 import com.springdemo.educationsystem.DTO.ClassStatsDTO;
 import com.springdemo.educationsystem.Entity.SchoolClass;
-import com.springdemo.educationsystem.Service.AuthService;
 import com.springdemo.educationsystem.Service.StatisticsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
+import com.springdemo.educationsystem.Security.RequireRole;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,28 +21,18 @@ public class StatisticsController {
     private static final Logger logger = LoggerFactory.getLogger(StatisticsController.class);
 
     private final StatisticsService statisticsService;
-    private final AuthService authService;
 
-    public StatisticsController(StatisticsService statisticsService, AuthService authService) {
+    public StatisticsController(StatisticsService statisticsService) {
         this.statisticsService = statisticsService;
-        this.authService = authService;
     }
 
     @GetMapping("/teacher/classes")
+    @RequireRole(value = "teacher", message = "Only teachers can access statistics")
     public ResponseEntity<?> getTeacherClasses(
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long teacherId) {
 
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
-        Long teacherId = authService.getUserId(token);
-        String userRole = authService.getUserRole(token);
 
-        if (!"teacher".equals(userRole)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Only teachers can access statistics"));
-        }
 
         try {
             List<SchoolClass> classes = statisticsService.getTeacherClasses(teacherId);
@@ -54,21 +45,13 @@ public class StatisticsController {
     }
 
     @GetMapping("/class/{classId}")
+    @RequireRole(value = "teacher", message = "Only teachers can access statistics")
     public ResponseEntity<?> getClassStatistics(
             @PathVariable Long classId,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long teacherId) {
 
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
-        Long teacherId = authService.getUserId(token);
-        String userRole = authService.getUserRole(token);
 
-        if (!"teacher".equals(userRole)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Only teachers can access statistics"));
-        }
 
         try {
             ClassStatsDTO classStats = statisticsService.getClassStatistics(teacherId, classId);
@@ -81,20 +64,12 @@ public class StatisticsController {
     }
 
     @GetMapping("/teacher/summary")
+    @RequireRole(value = "teacher", message = "Only teachers can access statistics")
     public ResponseEntity<?> getTeacherStatisticsSummary(
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long teacherId) {
 
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
-        Long teacherId = authService.getUserId(token);
-        String userRole = authService.getUserRole(token);
 
-        if (!"teacher".equals(userRole)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Only teachers can access statistics"));
-        }
 
         try {
             List<ClassStatsDTO> classesStats = statisticsService.getTeacherClassesStatistics(teacherId);
@@ -106,7 +81,4 @@ public class StatisticsController {
         }
     }
 
-    private String extractToken(String authorizationHeader) {
-        return authorizationHeader.substring(7);
-    }
 }

@@ -7,9 +7,9 @@ import com.springdemo.educationsystem.Entity.Student;
 import com.springdemo.educationsystem.Repository.GradeRepository;
 import com.springdemo.educationsystem.Repository.StudentRepository;
 import com.springdemo.educationsystem.Service.AssignmentService;
-import com.springdemo.educationsystem.Service.AuthService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -28,24 +28,17 @@ public class StudentController {
 
     private final StudentRepository studentRepository;
     private final AssignmentService assignmentService;
-    private final AuthService authService;
     private final GradeRepository gradeRepository;
-    public StudentController(StudentRepository studentRepository, AssignmentService assignmentService, AuthService authService, GradeRepository gradeRepository) {
+    public StudentController(StudentRepository studentRepository, AssignmentService assignmentService, GradeRepository gradeRepository) {
         this.studentRepository = studentRepository;
         this.assignmentService = assignmentService;
-        this.authService = authService;
         this.gradeRepository = gradeRepository;
     }
 
     @GetMapping("/me")
-    public ResponseEntity<?> getCurrentStudent(@RequestHeader("Authorization") String authorizationHeader) {
+    public ResponseEntity<?> getCurrentStudent(@RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
         try {
-            String token = extractToken(authorizationHeader);
-            if (!authService.isValidToken(token)) {
-                return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-            }
 
-            Long userId = authService.getUserId(token);
             Student student = studentRepository.findById(userId).orElse(null);
 
             if (student == null) {
@@ -73,15 +66,10 @@ public class StudentController {
 
     @GetMapping("/assignments/my-class")
     public ResponseEntity<?> getAssignmentsForMyClass(
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
 
         try {
-            String token = extractToken(authorizationHeader);
-            if (!authService.isValidToken(token)) {
-                return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-            }
 
-            Long userId = authService.getUserId(token);
             Student student = studentRepository.findById(userId).orElse(null);
 
             if (student == null || student.getSchoolClass() == null) {
@@ -103,25 +91,13 @@ public class StudentController {
         }
     }
 
-//    private String extractToken(String authorizationHeader) {
-//        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
-//            return authorizationHeader.substring(7);
-//        }
-//        return "";
-//    }
 
     @GetMapping("/grades")
     public ResponseEntity<?> getMyGrades(
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
 
         try {
-            String token = extractToken(authorizationHeader);
-            if (!authService.isValidToken(token)) {
-                return ResponseEntity.status(401)
-                        .body(Map.of("error", "Authentication required"));
-            }
 
-            Long userId = authService.getUserId(token);
 
             // StudentRepository уже используется в других контроллерах через findByUserId(...)
             Student student = studentRepository.findByUserId(userId).orElse(null);
@@ -173,12 +149,6 @@ public class StudentController {
     }
 
 
-    private String extractToken(String authorizationHeader) {
-        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
-            return authorizationHeader.substring(7);
-        }
-        return "";
-    }
 
     @GetMapping("/classes/{classId}/students")
     public List<StudentDTO> getStudentsByClass(@PathVariable Long classId) {

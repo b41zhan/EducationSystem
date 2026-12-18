@@ -5,7 +5,7 @@ import com.springdemo.educationsystem.Entity.Role;
 import com.springdemo.educationsystem.Entity.User;
 import com.springdemo.educationsystem.Repository.UserRepository;
 import com.springdemo.educationsystem.Service.AdminSchoolStructureService;
-import com.springdemo.educationsystem.Service.AuthService;
+import com.springdemo.educationsystem.Security.RequireRole;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,26 +15,20 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/admin/structure")
 @CrossOrigin("*")
+@RequireRole(value = "admin", message = "Access denied. Admin rights required.")
 public class AdminSchoolStructureController {
 
     private final AdminSchoolStructureService adminSchoolStructureService;
-    private final AuthService authService;
     private final UserRepository userRepository;
 
     public AdminSchoolStructureController(AdminSchoolStructureService adminSchoolStructureService,
-                                          AuthService authService,
                                           UserRepository userRepository) {
         this.adminSchoolStructureService = adminSchoolStructureService;
-        this.authService = authService;
         this.userRepository = userRepository;
     }
 
     @GetMapping("/schools/{schoolId}/classes")
-    public ResponseEntity<?> getClassesBySchool(@PathVariable Long schoolId,
-                                                @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> getClassesBySchool(@PathVariable Long schoolId) {
 
         try {
             List<AdminSchoolClassDTO> classes = adminSchoolStructureService.getClassesBySchool(schoolId);
@@ -45,11 +39,7 @@ public class AdminSchoolStructureController {
     }
 
     @GetMapping("/schools/{schoolId}/teachers")
-    public ResponseEntity<?> getTeachersBySchool(@PathVariable Long schoolId,
-                                                 @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> getTeachersBySchool(@PathVariable Long schoolId) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.getTeachersBySchool(schoolId));
@@ -59,11 +49,7 @@ public class AdminSchoolStructureController {
     }
 
     @PostMapping("/classes")
-    public ResponseEntity<?> createClass(@RequestBody AdminSchoolClassCreateDTO dto,
-                                         @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> createClass(@RequestBody AdminSchoolClassCreateDTO dto) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.createClass(dto));
@@ -74,11 +60,7 @@ public class AdminSchoolStructureController {
 
     @PutMapping("/classes/{classId}")
     public ResponseEntity<?> updateClass(@PathVariable Long classId,
-                                         @RequestBody AdminSchoolClassUpdateDTO dto,
-                                         @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+                                         @RequestBody AdminSchoolClassUpdateDTO dto) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.updateClass(classId, dto));
@@ -88,11 +70,7 @@ public class AdminSchoolStructureController {
     }
 
     @PutMapping("/classes/{classId}/archive")
-    public ResponseEntity<?> archiveClass(@PathVariable Long classId,
-                                          @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> archiveClass(@PathVariable Long classId) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.archiveClass(classId));
@@ -102,11 +80,7 @@ public class AdminSchoolStructureController {
     }
 
     @GetMapping("/classes/{classId}")
-    public ResponseEntity<?> getClassDetails(@PathVariable Long classId,
-                                             @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> getClassDetails(@PathVariable Long classId) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.getClassDetails(classId));
@@ -116,11 +90,7 @@ public class AdminSchoolStructureController {
     }
 
     @GetMapping("/classes/{classId}/students")
-    public ResponseEntity<?> getStudentsByClass(@PathVariable Long classId,
-                                                @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> getStudentsByClass(@PathVariable Long classId) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.getStudentsByClass(classId));
@@ -130,11 +100,7 @@ public class AdminSchoolStructureController {
     }
 
     @GetMapping("/schools/{schoolId}/students")
-    public ResponseEntity<?> getStudentsBySchool(@PathVariable Long schoolId,
-                                                 @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> getStudentsBySchool(@PathVariable Long schoolId) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.getStudentsBySchool(schoolId));
@@ -144,11 +110,7 @@ public class AdminSchoolStructureController {
     }
 
     @GetMapping("/schools/{schoolId}/students/unassigned")
-    public ResponseEntity<?> getUnassignedStudentsBySchool(@PathVariable Long schoolId,
-                                                           @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> getUnassignedStudentsBySchool(@PathVariable Long schoolId) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.getUnassignedStudentsBySchool(schoolId));
@@ -158,11 +120,7 @@ public class AdminSchoolStructureController {
     }
 
     @PutMapping("/students/assign-class")
-    public ResponseEntity<?> assignStudentToClass(@RequestBody AdminAssignStudentToClassDTO dto,
-                                                  @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> assignStudentToClass(@RequestBody AdminAssignStudentToClassDTO dto) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.assignStudentToClass(dto));
@@ -172,11 +130,7 @@ public class AdminSchoolStructureController {
     }
 
     @PutMapping("/students/transfer-class")
-    public ResponseEntity<?> transferStudent(@RequestBody AdminTransferStudentDTO dto,
-                                             @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> transferStudent(@RequestBody AdminTransferStudentDTO dto) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.transferStudent(dto));
@@ -186,11 +140,7 @@ public class AdminSchoolStructureController {
     }
 
     @PostMapping("/parent-child/link")
-    public ResponseEntity<?> linkParentToStudent(@RequestBody AdminParentChildLinkDTO dto,
-                                                 @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> linkParentToStudent(@RequestBody AdminParentChildLinkDTO dto) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.linkParentToStudent(dto));
@@ -201,11 +151,7 @@ public class AdminSchoolStructureController {
 
     @DeleteMapping("/parent-child/link")
     public ResponseEntity<?> unlinkParentFromStudent(@RequestParam Long parentId,
-                                                     @RequestParam Long studentId,
-                                                     @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+                                                     @RequestParam Long studentId) {
 
         try {
             adminSchoolStructureService.unlinkParentFromStudent(parentId, studentId);
@@ -216,11 +162,7 @@ public class AdminSchoolStructureController {
     }
 
     @GetMapping("/parents/{parentId}/children")
-    public ResponseEntity<?> getChildrenByParent(@PathVariable Long parentId,
-                                                 @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> getChildrenByParent(@PathVariable Long parentId) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.getChildrenByParent(parentId));
@@ -230,11 +172,7 @@ public class AdminSchoolStructureController {
     }
 
     @GetMapping("/students/{studentId}/parents")
-    public ResponseEntity<?> getParentsByStudent(@PathVariable Long studentId,
-                                                 @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> getParentsByStudent(@PathVariable Long studentId) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.getParentsByStudent(studentId));
@@ -244,11 +182,7 @@ public class AdminSchoolStructureController {
     }
 
     @GetMapping("/schools/{schoolId}/parent-child-links")
-    public ResponseEntity<?> getParentChildLinksBySchool(@PathVariable Long schoolId,
-                                                         @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> getParentChildLinksBySchool(@PathVariable Long schoolId) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.getParentChildLinksBySchool(schoolId));
@@ -258,11 +192,7 @@ public class AdminSchoolStructureController {
     }
 
     @GetMapping("/schools/{schoolId}/parents")
-    public ResponseEntity<?> getAvailableParentsBySchool(@PathVariable Long schoolId,
-                                                         @RequestHeader("Authorization") String authorizationHeader) {
-        if (!isAdmin(authorizationHeader)) {
-            return forbidden();
-        }
+    public ResponseEntity<?> getAvailableParentsBySchool(@PathVariable Long schoolId) {
 
         try {
             return ResponseEntity.ok(adminSchoolStructureService.getAvailableParentsBySchool(schoolId));
@@ -271,36 +201,8 @@ public class AdminSchoolStructureController {
         }
     }
 
-    private boolean isAdmin(String authorizationHeader) {
-        String token = extractToken(authorizationHeader);
 
-        if (token.isBlank() || !authService.isValidToken(token)) {
-            return false;
-        }
 
-        Long userId = authService.getUserId(token);
-        User user = userRepository.findById(userId).orElse(null);
-
-        if (user == null || user.getRoles() == null) {
-            return false;
-        }
-
-        return user.getRoles()
-                .stream()
-                .map(Role::getName)
-                .anyMatch(role -> "admin".equalsIgnoreCase(role));
-    }
-
-    private String extractToken(String authorizationHeader) {
-        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
-            return authorizationHeader.substring(7);
-        }
-        return "";
-    }
-
-    private ResponseEntity<Map<String, String>> forbidden() {
-        return ResponseEntity.status(403).body(Map.of("error", "Access denied. Admin rights required."));
-    }
 
     private ResponseEntity<Map<String, String>> badRequest(Exception e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));

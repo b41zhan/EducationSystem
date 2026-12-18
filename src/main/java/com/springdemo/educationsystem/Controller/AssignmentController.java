@@ -2,10 +2,8 @@ package com.springdemo.educationsystem.Controller;
 
 import com.springdemo.educationsystem.DTO.AssignmentDTO;
 import com.springdemo.educationsystem.Service.AssignmentService;
-import com.springdemo.educationsystem.Service.AuthService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,21 +18,15 @@ public class AssignmentController {
     private static final Logger logger = LoggerFactory.getLogger(AssignmentController.class);
 
     private final AssignmentService assignmentService;
-    private final AuthService authService;
-    public AssignmentController(AssignmentService assignmentService, AuthService authService) {
+    public AssignmentController(AssignmentService assignmentService) {
         this.assignmentService = assignmentService;
-        this.authService = authService;
     }
 
     @GetMapping
-    public ResponseEntity<?> getAllAssignments(
-            @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+    public ResponseEntity<?> getAllAssignments() {
 
         logger.info("Getting all assignments");
 
-        if (!isAuthenticated(authorizationHeader)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
         try {
             List<AssignmentDTO> assignments = assignmentService.getAllAssignments();
@@ -48,15 +40,10 @@ public class AssignmentController {
 
     @GetMapping("/{id}")
     public ResponseEntity<?> getAssignmentById(
-            @PathVariable Long id,
-            @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+            @PathVariable Long id) {
 
         logger.info("Getting assignment by id: {}", id);
 
-        // Проверяем авторизацию
-        if (!isAuthenticated(authorizationHeader)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
         try {
             AssignmentDTO assignment = assignmentService.getAssignmentById(id);
@@ -72,20 +59,16 @@ public class AssignmentController {
     }
 
     @GetMapping("/my-class")
-    public ResponseEntity<?> getAssignmentsForMyClass(@RequestHeader("Authorization") String authorizationHeader) {
+    public ResponseEntity<?> getAssignmentsForMyClass() {
         return ResponseEntity.status(404).body(Map.of("error", "Use /api/students/assignments/my-class endpoint"));
     }
 
     @GetMapping("/class/{classId}")
     public ResponseEntity<?> getAssignmentsByClass(
-            @PathVariable Long classId,
-            @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+            @PathVariable Long classId) {
 
         logger.info("Getting assignments for class: {}", classId);
 
-        if (!isAuthenticated(authorizationHeader)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
         try {
             List<AssignmentDTO> assignments = assignmentService.getAssignmentsByClass(classId);
@@ -96,12 +79,4 @@ public class AssignmentController {
         }
     }
 
-    private boolean isAuthenticated(String authorizationHeader) {
-        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
-            return false;
-        }
-
-        String token = authorizationHeader.substring(7);
-        return authService.isValidToken(token);
-    }
 }

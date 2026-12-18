@@ -1,7 +1,6 @@
 package com.springdemo.educationsystem.Controller;
 
 import com.springdemo.educationsystem.Entity.Subject;
-import com.springdemo.educationsystem.Service.AuthService;
 import com.springdemo.educationsystem.Service.SubjectService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,23 +14,13 @@ import java.util.Map;
 public class SubjectController {
 
     private final SubjectService subjectService;
-    private final AuthService authService;
-
-    public SubjectController(SubjectService subjectService, AuthService authService) {
+    public SubjectController(SubjectService subjectService) {
         this.subjectService = subjectService;
-        this.authService = authService;
     }
 
     @GetMapping
-    public ResponseEntity<?> getAllSubjects(@RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
-        // Проверка авторизации (опционально, можно убрать если нужно публичный доступ)
-        if (authorizationHeader != null) {
-            String token = extractToken(authorizationHeader);
-            if (!authService.isValidToken(token)) {
-                return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-            }
-        }
-
+    public ResponseEntity<?> getAllSubjects() {
+        // токен проверен в AuthInterceptor
         try {
             List<Subject> subjects = subjectService.getAllSubjects();
             return ResponseEntity.ok(subjects);
@@ -40,10 +29,4 @@ public class SubjectController {
         }
     }
 
-    private String extractToken(String authorizationHeader) {
-        if (authorizationHeader.startsWith("Bearer ")) {
-            return authorizationHeader.substring(7);
-        }
-        return authorizationHeader;
-    }
 }
