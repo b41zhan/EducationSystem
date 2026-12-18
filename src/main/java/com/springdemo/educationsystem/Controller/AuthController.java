@@ -3,8 +3,8 @@ package com.springdemo.educationsystem.Controller;
 import com.springdemo.educationsystem.DTO.UserDTO;
 import com.springdemo.educationsystem.Entity.User;
 import com.springdemo.educationsystem.Repository.UserRepository;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
 import com.springdemo.educationsystem.Service.AuthService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.util.Map;
@@ -46,40 +46,20 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
     }
 
+    /** Токен уже проверен AuthInterceptor (иначе 401); отдаём данные из claims. */
     @GetMapping("/validate")
-    public ResponseEntity<?> validateToken(@RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
-        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
-            return ResponseEntity.status(401).body(Map.of("error", "Invalid token"));
-        }
-
-        String token = authorizationHeader.substring(7);
-        if (authService.isValidToken(token)) {
-            String role = authService.getUserRole(token);
-            Long userId = authService.getUserId(token);
-            return ResponseEntity.ok(Map.of(
-                    "valid", true,
-                    "role", role,
-                    "userId", userId
-            ));
-        } else {
-            return ResponseEntity.status(401).body(Map.of("error", "Invalid token"));
-        }
+    public ResponseEntity<?> validateToken(@RequestAttribute(AuthInterceptor.USER_ID) Long userId,
+                                           @RequestAttribute(AuthInterceptor.ROLE) String role) {
+        return ResponseEntity.ok(Map.of(
+                "valid", true,
+                "role", role,
+                "userId", userId
+        ));
     }
 
     @GetMapping("/me")
-    public ResponseEntity<?> getCurrentUser(@RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
-        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
-
-        String token = authorizationHeader.substring(7);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Invalid token"));
-        }
-
-        Long userId = authService.getUserId(token);
-        String role = authService.getUserRole(token);
-
+    public ResponseEntity<?> getCurrentUser(@RequestAttribute(AuthInterceptor.USER_ID) Long userId,
+                                            @RequestAttribute(AuthInterceptor.ROLE) String role) {
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) {
             return ResponseEntity.status(404).body(Map.of("error", "User not found"));
