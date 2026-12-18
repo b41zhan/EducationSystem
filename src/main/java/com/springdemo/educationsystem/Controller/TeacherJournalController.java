@@ -1,9 +1,10 @@
 package com.springdemo.educationsystem.Controller;
 
 import com.springdemo.educationsystem.DTO.*;
-import com.springdemo.educationsystem.Service.AuthService;
 import com.springdemo.educationsystem.Service.TeacherClassSubjectService;
 import com.springdemo.educationsystem.Service.TeacherJournalService;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
+import com.springdemo.educationsystem.Security.RequireRole;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,40 +13,35 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/journal/teacher")
 @CrossOrigin("*")
+@RequireRole(value = "teacher", message = "Only teachers can access journal")
 public class TeacherJournalController {
 
     private final TeacherJournalService teacherJournalService;
     private final TeacherClassSubjectService teacherClassSubjectService;
-    private final AuthService authService;
 
     public TeacherJournalController(TeacherJournalService teacherJournalService,
-                                    TeacherClassSubjectService teacherClassSubjectService,
-                                    AuthService authService) {
+                                    TeacherClassSubjectService teacherClassSubjectService) {
         this.teacherJournalService = teacherJournalService;
         this.teacherClassSubjectService = teacherClassSubjectService;
-        this.authService = authService;
     }
 
     @GetMapping("/my-classes-subjects")
-    public ResponseEntity<?> getMyClassesSubjects(@RequestHeader("Authorization") String authorizationHeader) {
-        Long userId = requireTeacher(authorizationHeader);
+    public ResponseEntity<?> getMyClassesSubjects(@RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
         return ResponseEntity.ok(teacherClassSubjectService.getTeacherPairs(userId));
     }
 
     @GetMapping
-    public ResponseEntity<?> getJournal(@RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<?> getJournal(@RequestAttribute(AuthInterceptor.USER_ID) Long userId,
                                         @RequestParam Long classId,
                                         @RequestParam Long subjectId,
                                         @RequestParam Integer quarter) {
-        Long userId = requireTeacher(authorizationHeader);
         teacherClassSubjectService.requireTeacherHasClassSubject(userId, classId, subjectId);
         return ResponseEntity.ok(teacherJournalService.getJournal(userId, classId, subjectId, quarter));
     }
 
     @PutMapping("/attendance")
-    public ResponseEntity<?> toggleAttendance(@RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<?> toggleAttendance(@RequestAttribute(AuthInterceptor.USER_ID) Long userId,
                                               @RequestBody UpsertAttendanceDTO request) {
-        Long userId = requireTeacher(authorizationHeader);
         teacherClassSubjectService.requireTeacherHasClassSubject(
                 userId, request.getClassId(), request.getSubjectId()
         );
@@ -54,9 +50,8 @@ public class TeacherJournalController {
     }
 
     @PutMapping("/lesson-grade")
-    public ResponseEntity<?> upsertLessonGrade(@RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<?> upsertLessonGrade(@RequestAttribute(AuthInterceptor.USER_ID) Long userId,
                                                @RequestBody UpsertLessonGradeDTO request) {
-        Long userId = requireTeacher(authorizationHeader);
         teacherClassSubjectService.requireTeacherHasClassSubject(
                 userId, request.getClassId(), request.getSubjectId()
         );
@@ -65,9 +60,8 @@ public class TeacherJournalController {
     }
 
     @PutMapping("/quarter-final")
-    public ResponseEntity<?> upsertQuarterFinal(@RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<?> upsertQuarterFinal(@RequestAttribute(AuthInterceptor.USER_ID) Long userId,
                                                 @RequestBody UpsertFinalGradeDTO request) {
-        Long userId = requireTeacher(authorizationHeader);
         teacherClassSubjectService.requireTeacherHasClassSubject(
                 userId, request.getClassId(), request.getSubjectId()
         );
@@ -76,9 +70,8 @@ public class TeacherJournalController {
     }
 
     @PutMapping("/year-final")
-    public ResponseEntity<?> upsertYearFinal(@RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<?> upsertYearFinal(@RequestAttribute(AuthInterceptor.USER_ID) Long userId,
                                              @RequestBody UpsertFinalGradeDTO request) {
-        Long userId = requireTeacher(authorizationHeader);
         teacherClassSubjectService.requireTeacherHasClassSubject(
                 userId, request.getClassId(), request.getSubjectId()
         );
@@ -87,12 +80,11 @@ public class TeacherJournalController {
     }
 
     @PostMapping("/calculate-quarter-final")
-    public ResponseEntity<?> calculateQuarterFinal(@RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<?> calculateQuarterFinal(@RequestAttribute(AuthInterceptor.USER_ID) Long userId,
                                                    @RequestParam Long classId,
                                                    @RequestParam Long subjectId,
                                                    @RequestParam Long studentId,
                                                    @RequestParam Integer quarter) {
-        Long userId = requireTeacher(authorizationHeader);
         teacherClassSubjectService.requireTeacherHasClassSubject(userId, classId, subjectId);
         return ResponseEntity.ok(
                 teacherJournalService.calculateQuarterFinal(userId, classId, subjectId, studentId, quarter)
@@ -100,11 +92,10 @@ public class TeacherJournalController {
     }
 
     @PostMapping("/calculate-year-final")
-    public ResponseEntity<?> calculateYearFinal(@RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<?> calculateYearFinal(@RequestAttribute(AuthInterceptor.USER_ID) Long userId,
                                                 @RequestParam Long classId,
                                                 @RequestParam Long subjectId,
                                                 @RequestParam Long studentId) {
-        Long userId = requireTeacher(authorizationHeader);
         teacherClassSubjectService.requireTeacherHasClassSubject(userId, classId, subjectId);
         return ResponseEntity.ok(
                 teacherJournalService.calculateYearFinal(userId, classId, subjectId, studentId)
@@ -112,39 +103,23 @@ public class TeacherJournalController {
     }
 
     @PostMapping("/sync-assignments")
-    public ResponseEntity<?> syncAssignments(@RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<?> syncAssignments(@RequestAttribute(AuthInterceptor.USER_ID) Long userId,
                                              @RequestParam Long classId,
                                              @RequestParam Long subjectId,
                                              @RequestParam Integer quarter) {
-        Long userId = requireTeacher(authorizationHeader);
         teacherClassSubjectService.requireTeacherHasClassSubject(userId, classId, subjectId);
         teacherJournalService.syncAssignments(userId, classId, subjectId, quarter);
         return ResponseEntity.ok(Map.of("message", "Assignments synced"));
     }
 
     @PostMapping("/sync-quizzes")
-    public ResponseEntity<?> syncQuizzes(@RequestHeader("Authorization") String authorizationHeader,
+    public ResponseEntity<?> syncQuizzes(@RequestAttribute(AuthInterceptor.USER_ID) Long userId,
                                          @RequestParam Long classId,
                                          @RequestParam Long subjectId,
                                          @RequestParam Integer quarter) {
-        Long userId = requireTeacher(authorizationHeader);
         teacherClassSubjectService.requireTeacherHasClassSubject(userId, classId, subjectId);
         teacherJournalService.syncQuizzes(userId, classId, subjectId, quarter);
         return ResponseEntity.ok(Map.of("message", "Quizzes synced"));
     }
 
-    private Long requireTeacher(String authorizationHeader) {
-        String token = authorizationHeader.substring(7);
-
-        if (!authService.isValidToken(token)) {
-            throw new RuntimeException("Authentication required");
-        }
-
-        String role = authService.getUserRole(token);
-        if (!"teacher".equals(role)) {
-            throw new RuntimeException("Only teachers can access journal");
-        }
-
-        return authService.getUserId(token);
-    }
 }

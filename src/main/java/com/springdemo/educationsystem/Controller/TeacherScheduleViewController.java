@@ -2,11 +2,11 @@ package com.springdemo.educationsystem.Controller;
 
 import com.springdemo.educationsystem.DTO.LessonDTO;
 import com.springdemo.educationsystem.Entity.Lesson;
-import com.springdemo.educationsystem.Service.AuthService;
 import com.springdemo.educationsystem.Service.TeacherScheduleService;
 import com.springdemo.educationsystem.Service.TeacherService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,28 +24,21 @@ public class TeacherScheduleViewController {
 
     private final TeacherScheduleService teacherScheduleService;
     private final TeacherService teacherService;
-    private final AuthService authService;
 
     public TeacherScheduleViewController(TeacherScheduleService teacherScheduleService,
-                                         TeacherService teacherService,
-                                         AuthService authService) {
+                                         TeacherService teacherService) {
         this.teacherScheduleService = teacherScheduleService;
         this.teacherService = teacherService;
-        this.authService = authService;
     }
 
     // Получить свое расписание на день
     @GetMapping("/my/day")
     public ResponseEntity<?> getMyScheduleForDay(
             @RequestParam(required = false) LocalDate date,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
 
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
-        Long teacherId = getCurrentTeacherId(token);
+        Long teacherId = getCurrentTeacherId(userId);
 
         try {
             // Если дата не указана, используем сегодняшнюю
@@ -69,14 +62,10 @@ public class TeacherScheduleViewController {
     @GetMapping("/my/week")
     public ResponseEntity<?> getMyScheduleForWeek(
             @RequestParam(required = false) LocalDate startDate,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long userId) {
 
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
-        Long teacherId = getCurrentTeacherId(token);
+        Long teacherId = getCurrentTeacherId(userId);
 
         try {
             // Если начальная дата не указана, используем начало текущей недели
@@ -97,8 +86,7 @@ public class TeacherScheduleViewController {
         }
     }
 
-    private Long getCurrentTeacherId(String token) {
-        Long userId = authService.getUserId(token);
+    private Long getCurrentTeacherId(Long userId) {
         // Получаем teacherId по userId
         var teacher = teacherService.getTeacherByUserId(userId);
         if (teacher == null) {
@@ -107,9 +95,6 @@ public class TeacherScheduleViewController {
         return teacher.getId();
     }
 
-    private String extractToken(String authorizationHeader) {
-        return authorizationHeader.substring(7);
-    }
 
     private LessonDTO convertToDTO(Lesson lesson) {
         LessonDTO dto = new LessonDTO();
