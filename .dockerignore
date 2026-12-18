@@ -1,0 +1,11 @@
+.git
+.gradle
+.idea
+build
+out
+uploads
+*.log
+.env
+CLAUDE.md
+.claude
+docs
