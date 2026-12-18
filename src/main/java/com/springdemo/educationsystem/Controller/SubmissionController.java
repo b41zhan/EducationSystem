@@ -3,8 +3,8 @@ package com.springdemo.educationsystem.Controller;
 import com.springdemo.educationsystem.DTO.SubmissionDTO;
 import com.springdemo.educationsystem.DTO.GradeDTO;
 import com.springdemo.educationsystem.Service.SubmissionService;
-import com.springdemo.educationsystem.Service.AuthService;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
+import com.springdemo.educationsystem.Security.RequireRole;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,28 +17,15 @@ import java.util.Map;
 public class SubmissionController {
 
     private final SubmissionService submissionService;
-    private final AuthService authService;
-    public SubmissionController(SubmissionService submissionService, AuthService authService) {
+    public SubmissionController(SubmissionService submissionService) {
         this.submissionService = submissionService;
-        this.authService = authService;
     }
 
     @PostMapping
+    @RequireRole(value = "student", message = "Only students can submit assignments")
     public ResponseEntity<?> createSubmission(
             @RequestBody Map<String, Object> submissionData,
-            @RequestHeader("Authorization") String authorizationHeader) {
-
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
-
-        Long studentId = authService.getUserId(token);
-        String userRole = authService.getUserRole(token);
-
-        if (!"student".equals(userRole)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Only students can submit assignments"));
-        }
+            @RequestAttribute(AuthInterceptor.USER_ID) Long studentId) {
 
         try {
             Long assignmentId = Long.valueOf(submissionData.get("assignmentId").toString());
@@ -62,21 +49,10 @@ public class SubmissionController {
 
 
     @PostMapping("/grade")
+    @RequireRole(value = "teacher", message = "Only teachers can grade assignments")
     public ResponseEntity<?> gradeSubmission(
             @RequestBody GradeDTO gradeDTO,
-            @RequestHeader("Authorization") String authorizationHeader) {
-
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
-
-        Long teacherId = authService.getUserId(token);
-        String userRole = authService.getUserRole(token);
-
-        if (!"teacher".equals(userRole)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Only teachers can grade assignments"));
-        }
+            @RequestAttribute(AuthInterceptor.USER_ID) Long teacherId) {
 
         try {
             submissionService.gradeSubmission(gradeDTO, teacherId);
@@ -88,14 +64,8 @@ public class SubmissionController {
     }
 
     @GetMapping("/my")
-    public ResponseEntity<?> getMySubmissions(@RequestHeader("Authorization") String authorizationHeader) {
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
-
-        Long userId = authService.getUserId(token);
-        String userRole = authService.getUserRole(token);
+    public ResponseEntity<?> getMySubmissions(@RequestAttribute(AuthInterceptor.USER_ID) Long userId,
+                                              @RequestAttribute(AuthInterceptor.ROLE) String userRole) {
 
         try {
             List<SubmissionDTO> submissions;
@@ -116,13 +86,7 @@ public class SubmissionController {
 
     @GetMapping("/assignment/{assignmentId}")
     public ResponseEntity<?> getSubmissionsByAssignment(
-            @PathVariable Long assignmentId,
-            @RequestHeader("Authorization") String authorizationHeader) {
-
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
+            @PathVariable Long assignmentId) {
 
         try {
             List<SubmissionDTO> submissions = submissionService.getSubmissionsByAssignment(assignmentId);
@@ -133,7 +97,4 @@ public class SubmissionController {
         }
     }
 
-    private String extractToken(String authorizationHeader) {
-        return authorizationHeader.substring(7);
-    }
 }

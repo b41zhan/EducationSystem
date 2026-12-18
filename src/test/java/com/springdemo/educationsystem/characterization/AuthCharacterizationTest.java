@@ -36,7 +36,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Работают без БД и сети: веб-слой (MockMvc) + реальный AuthService + Mockito-репозитории.
  */
 @WebMvcTest(controllers = {AuthController.class, TagController.class})
-@Import(AuthService.class)
+// После реинжиниринга AuthService зависит от JwtService и PasswordEncoder — только wiring, проверки те же
+@Import({AuthService.class, com.springdemo.educationsystem.Security.JwtService.class,
+        com.springdemo.educationsystem.Config.PasswordConfig.class})
 class AuthCharacterizationTest {
 
     static final String STUDENT_EMAIL = "student@test.kz";
