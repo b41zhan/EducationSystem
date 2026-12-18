@@ -18,16 +18,12 @@ import java.util.Date;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Выпуск и проверка JWT (HMAC-SHA: HS256/384/512 в зависимости от длины секрета). Токен самодостаточен: userId, email, role лежат в claims,
- * поэтому любой инстанс / будущий микросервис с тем же секретом проверит его без общей памяти.
- */
 @Service
 public class JwtService {
 
     private static final Logger logger = LoggerFactory.getLogger(JwtService.class);
     static final String ISSUER = "education-system";
-    private static final int MIN_SECRET_BYTES = 32; // HS256 требует >= 256 бит
+    private static final int MIN_SECRET_BYTES = 32; // HS256 требует ключ не короче 256 бит
 
     private final SecretKey key;
     private final Duration ttl;
@@ -67,7 +63,6 @@ public class JwtService {
                 .compact();
     }
 
-    /** Пустой Optional, если токен пустой, подделан, просрочен или от другого издателя. */
     public Optional<Claims> parse(String token) {
         if (token == null || token.isBlank()) {
             return Optional.empty();

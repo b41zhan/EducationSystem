@@ -85,7 +85,7 @@ public class UserService {
         return user != null ? convertToDTO(user) : null;
     }
 
-    /** Пароль из формы приходит открытым текстом в поле passwordHash — хешируем перед сохранением. */
+    // Из формы пароль приходит открытым текстом в поле passwordHash
     private void hashPassword(User user) {
         String raw = user.getPasswordHash();
         if (raw != null && !raw.isBlank() && !AuthService.isBcryptHash(raw)) {

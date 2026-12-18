@@ -12,10 +12,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Аутентификация — в AuthInterceptor, роль — через @RequireRole.
- * userId берётся из атрибута запроса, который заполнил интерцептор по JWT.
- */
 @RestController
 @RequestMapping("/api/tags")
 @CrossOrigin("*")

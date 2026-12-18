@@ -11,18 +11,13 @@ import java.io.IOException;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/**
- * Защита по префиксу пути: всё под /api/admin/** и /api/users/** — только для роли admin,
- * даже если на новом эндпоинте забыли поставить @RequireRole.
- * Работает после AuthInterceptor (роль уже лежит в атрибуте запроса).
- *
- * Исключение: GET /api/users/{id} — его вызывает чат у любой роли, чтобы показать имя собеседника.
- */
+// Страховка: эндпоинт под этими путями закрыт, даже если на нём забыли @RequireRole
 @Component
 public class AdminPathGuard implements HandlerInterceptor {
 
     public static final String[] PATHS = {"/api/admin/**", "/api/users/**", "/api/users"};
     static final String MESSAGE = "Access denied. Admin rights required.";
+    // GET /api/users/{id} нужен чату у любой роли, чтобы показать имя собеседника
     private static final Pattern USER_BY_ID = Pattern.compile("^/api/users/\\d+/?$");
 
     private final ObjectMapper objectMapper;

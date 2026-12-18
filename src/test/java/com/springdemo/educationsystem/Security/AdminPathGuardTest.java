@@ -27,7 +27,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Роль admin для /api/admin/** и /api/users/** (кроме GET /api/users/{id}, который нужен чату). */
 @WebMvcTest(controllers = {UserController.class, AdminSchoolStructureController.class})
 @Import({AuthService.class, JwtService.class, PasswordConfig.class})
 @TestPropertySource(properties = "app.jwt.secret=admin-path-guard-test-secret-0123456789")
