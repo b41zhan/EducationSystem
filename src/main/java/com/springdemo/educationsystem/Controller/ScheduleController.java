@@ -3,10 +3,11 @@ package com.springdemo.educationsystem.Controller;
 import com.springdemo.educationsystem.DTO.*;
 import com.springdemo.educationsystem.Entity.*;
 import com.springdemo.educationsystem.Service.*;
-import com.springdemo.educationsystem.Service.AuthService;
 import com.springdemo.educationsystem.Repository.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
+import com.springdemo.educationsystem.Security.RequireRole;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,7 +30,6 @@ public class ScheduleController {
     private final SubjectRepository subjectRepository;
     private final TeacherRepository teacherRepository;
     private final StudentRepository studentRepository; // ДОБАВЛЕНО
-    private final AuthService authService;
 
     public ScheduleController(ScheduleTemplateService scheduleTemplateService,
                               ScheduleDayService scheduleDayService,
@@ -37,8 +37,7 @@ public class ScheduleController {
                               SchoolClassRepository schoolClassRepository,
                               SubjectRepository subjectRepository,
                               TeacherRepository teacherRepository,
-                              StudentRepository studentRepository, // ДОБАВЛЕНО
-                              AuthService authService) {
+                              StudentRepository studentRepository) { // ДОБАВЛЕНО
         this.scheduleTemplateService = scheduleTemplateService;
         this.scheduleDayService = scheduleDayService;
         this.lessonService = lessonService;
@@ -46,27 +45,18 @@ public class ScheduleController {
         this.subjectRepository = subjectRepository;
         this.teacherRepository = teacherRepository;
         this.studentRepository = studentRepository; // ДОБАВЛЕНО
-        this.authService = authService;
     }
 
     // ==================== ДЛЯ УЧЕНИКОВ ====================
 
     @GetMapping("/student/my")
+    @RequireRole(value = "student", message = "Access denied. Student only.")
     public ResponseEntity<?> getMySchedule(
             @RequestParam(required = false) LocalDate date,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long studentId) {
 
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
-        Long studentId = authService.getUserId(token);
-        String userRole = authService.getUserRole(token);
 
-        if (!"student".equals(userRole)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied. Student only."));
-        }
 
         try {
             // Если дата не указана, используем сегодняшнюю
@@ -101,15 +91,12 @@ public class ScheduleController {
 
     // Создать расписание для класса с автоматическим назначением учителей
     @PostMapping("/admin/class-with-teachers")
+    @RequireRole(value = "admin", message = "Access denied. Admin rights required.")
     public ResponseEntity<?> createClassScheduleWithTeachers(
-            @RequestBody CreateScheduleTemplateDTO createDTO,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestBody CreateScheduleTemplateDTO createDTO) {
 
         logger.info("Creating class schedule with teachers for class: {}", createDTO.getClassId());
 
-        if (!isAdmin(authorizationHeader)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied. Admin rights required."));
-        }
 
         try {
             SchoolClass schoolClass = schoolClassRepository.findById(createDTO.getClassId())
@@ -188,21 +175,13 @@ public class ScheduleController {
     }
 
     @GetMapping("/student/week")
+    @RequireRole(value = "student", message = "Access denied. Student only.")
     public ResponseEntity<?> getMyWeekSchedule(
             @RequestParam LocalDate startDate,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestAttribute(AuthInterceptor.USER_ID) Long studentId) {
 
-        String token = extractToken(authorizationHeader);
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required"));
-        }
 
-        Long studentId = authService.getUserId(token);
-        String userRole = authService.getUserRole(token);
 
-        if (!"student".equals(userRole)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied. Student only."));
-        }
 
         try {
             // Получаем студента по userId
@@ -233,15 +212,12 @@ public class ScheduleController {
     // ==================== ДЛЯ АДМИНА ====================
 
     @PostMapping("/admin/template")
+    @RequireRole(value = "admin", message = "Access denied. Admin rights required.")
     public ResponseEntity<?> createScheduleTemplate(
-            @RequestBody CreateScheduleTemplateDTO createDTO,
-            @RequestHeader("Authorization") String authorizationHeader) {
+            @RequestBody CreateScheduleTemplateDTO createDTO) {
 
         logger.info("Creating schedule template for class: {}", createDTO.getClassId());
 
-        if (!isAdmin(authorizationHeader)) {
-            return ResponseEntity.status(403).body(Map.of("error", "Access denied. Admin rights required."));
-        }
 
         try {
             SchoolClass schoolClass = schoolClassRepository.findById(createDTO.getClassId())
@@ -304,15 +280,7 @@ public class ScheduleController {
 
     // ==================== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ====================
 
-    private boolean isAdmin(String authorizationHeader) {
-        String token = extractToken(authorizationHeader);
-        String role = authService.getUserRole(token);
-        return "admin".equals(role);
-    }
 
-    private String extractToken(String authorizationHeader) {
-        return authorizationHeader.substring(7);
-    }
 
     private ScheduleTemplateDTO convertToDTO(ScheduleTemplate template) {
         ScheduleTemplateDTO dto = new ScheduleTemplateDTO();

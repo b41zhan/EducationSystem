@@ -7,9 +7,9 @@ import com.springdemo.educationsystem.Entity.QuizAnswer;
 import com.springdemo.educationsystem.Entity.QuizAssignment;
 import com.springdemo.educationsystem.Entity.QuizAttempt;
 import com.springdemo.educationsystem.Repository.QuizAttemptRepository;
-import com.springdemo.educationsystem.Service.AuthService;
 import com.springdemo.educationsystem.Service.QuizAssignmentService;
 import com.springdemo.educationsystem.Service.QuizAttemptService;
+import com.springdemo.educationsystem.Security.AuthInterceptor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,32 +23,24 @@ public class StudentQuizController {
 
     private final QuizAttemptService quizAttemptService;
     private final QuizAssignmentService quizAssignmentService;
-    private final AuthService authService;
     private final QuizAttemptRepository attemptRepository;
 
     public StudentQuizController(
             QuizAttemptService quizAttemptService,
             QuizAssignmentService quizAssignmentService,
-            AuthService authService,
             QuizAttemptRepository attemptRepository
     ) {
         this.quizAttemptService = quizAttemptService;
         this.quizAssignmentService = quizAssignmentService;
-        this.authService = authService;
         this.attemptRepository = attemptRepository;
     }
 
     @GetMapping("/available")
     public ResponseEntity<?> getAvailableQuizzes(
-            @RequestHeader("Authorization") String auth
+            @RequestAttribute(AuthInterceptor.USER_ID) Long studentId
     ) {
-        String token = auth.substring(7);
 
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).build();
-        }
 
-        Long studentId = authService.getUserId(token);
 
         return ResponseEntity.ok(
                 quizAssignmentService.getAvailableAssignmentsForStudent(studentId)
@@ -74,15 +66,10 @@ public class StudentQuizController {
     @GetMapping("/assignment/{assignmentId}")
     public ResponseEntity<?> getQuizAssignment(
             @PathVariable Long assignmentId,
-            @RequestHeader("Authorization") String auth
+            @RequestAttribute(AuthInterceptor.USER_ID) Long studentId
     ) {
-        String token = auth.substring(7);
 
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).build();
-        }
 
-        Long studentId = authService.getUserId(token);
 
         QuizAssignment assignment = quizAssignmentService.getAssignmentForStudent(assignmentId, studentId);
         return ResponseEntity.ok(assignment);
@@ -91,15 +78,10 @@ public class StudentQuizController {
     @PostMapping("/start")
     public ResponseEntity<?> startQuiz(
             @RequestBody StartQuizDTO dto,
-            @RequestHeader("Authorization") String auth
+            @RequestAttribute(AuthInterceptor.USER_ID) Long studentId
     ) {
-        String token = auth.substring(7);
 
-        if (!authService.isValidToken(token)) {
-            return ResponseEntity.status(401).build();
-        }
 
-        Long studentId = authService.getUserId(token);
 
         QuizAttempt attempt = quizAttemptService.startAttempt(dto.getAssignmentId(), studentId);
 
